@@ -1,0 +1,8 @@
+<Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="Release" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="NativeTabBar.Tests\NativeTabBar.Tests.vcxproj" Id="8d819e50-8551-47e8-9916-e83037197d31" />
+</Solution>

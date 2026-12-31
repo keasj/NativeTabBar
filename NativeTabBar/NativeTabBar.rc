@@ -1,0 +1,62 @@
+#include <windows.h>
+#include <winver.h>
+#include "resource.h"
+
+IDI_NATIVE_TABBAR ICON "NativeTabBar.ico"
+
+#define VER_FILEVERSION             1,0,0,0
+#define VER_FILEVERSION_STR         "1.0.0.0\0"
+#define VER_PRODUCTVERSION          1,0,0,0
+#define VER_PRODUCTVERSION_STR      "1.0.0.0\0"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION VER_FILEVERSION
+ PRODUCTVERSION VER_PRODUCTVERSION
+ FILEFLAGSMASK 0x3fL
+#ifdef _DEBUG
+ FILEFLAGS 0x1L
+#else
+ FILEFLAGS 0x0L
+#endif
+ FILEOS 0x40004L
+ FILETYPE 0x1L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "NativeTabBar\0"
+            VALUE "FileDescription", "NativeTabBar\0"
+            VALUE "FileVersion", VER_FILEVERSION_STR
+            VALUE "InternalName", "NativeTabBar.exe\0"
+            VALUE "OriginalFilename", "NativeTabBar.exe\0"
+            VALUE "ProductName", "NativeTabBar\0"
+            VALUE "ProductVersion", VER_PRODUCTVERSION_STR
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
+
+IDD_SETTINGS DIALOGEX 0, 0, 280, 206
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Settings"
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT "NativeTabBar", IDC_SOFTWARE_NAME, 10, 10, 260, 12
+    LTEXT VER_PRODUCTVERSION_STR, IDC_VERSION, 10, 26, 260, 12
+    LTEXT "Font", IDC_FONT_LABEL, 10, 50, 60, 12
+    COMBOBOX IDC_FONT_FAMILY, 72, 48, 196, 150, CBS_DROPDOWNLIST | CBS_SORT | WS_VSCROLL | WS_TABSTOP
+    LTEXT "Size (DIP)", IDC_SIZE_LABEL, 10, 78, 60, 12
+    EDITTEXT IDC_FONT_SIZE, 72, 76, 55, 14, ES_AUTOHSCROLL | WS_TABSTOP
+    PUSHBUTTON "+", IDC_SIZE_INCREASE, 131, 76, 20, 14
+    PUSHBUTTON "-", IDC_SIZE_DECREASE, 155, 76, 20, 14
+    CONTROL "Bold", IDC_FONT_BOLD, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 72, 100, 70, 12
+    CONTROL "Italic", IDC_FONT_ITALIC, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 152, 100, 70, 12
+    LTEXT "Preview", IDC_PREVIEW_LABEL, 10, 120, 260, 12
+    CONTROL "Documents  ABC abc 123", IDC_FONT_PREVIEW, "Static", SS_CENTER | SS_CENTERIMAGE | WS_BORDER, 10, 136, 258, 40
+    DEFPUSHBUTTON "Save", IDOK, 152, 184, 54, 16
+    PUSHBUTTON "Cancel", IDCANCEL, 214, 184, 54, 16
+END

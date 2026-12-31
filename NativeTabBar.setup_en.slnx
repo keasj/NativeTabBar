@@ -1,0 +1,10 @@
+<Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="Release" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="NativeTabBar.Setup\NativeTabBar_en.vdproj" Type="Installer" Name="NativeTabBar.Setup_en">
+    <Build />
+  </Project>
+</Solution>

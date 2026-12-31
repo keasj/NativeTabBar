@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{B7A5C7C8-8E1C-4E90-9E15-0D7F7C4B5D5A}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>NativeTabBar</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup>
+    <PlatformToolset Condition="'$(SolutionFileName)' == 'NativeTabBar.sln'">v143</PlatformToolset>
+    <PlatformToolset Condition="'$(SolutionFileName)' == 'NativeTabBar.slnx'">v145</PlatformToolset>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+    <Import Project="$(VCTargetsPath)\BuildCustomizations\masm.props" Condition="'$(Configuration)' == 'Release'" />
+  </ImportGroup>
+  <ImportGroup Label="Shared" />
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.x64.user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.x64.user.props')" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.x64.user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.x64.user.props')" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)NativeTabBar\$(Configuration)\</OutDir>
+    <IntDir>$(SolutionDir)NativeTabBar\$(Configuration)\obj\</IntDir>
+    <LocalDebuggerCommand>$(TargetPath)</LocalDebuggerCommand>
+    <LocalDebuggerWorkingDirectory>$(ProjectDir)</LocalDebuggerWorkingDirectory>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <AdditionalDependencies>user32.lib;gdi32.lib;shell32.lib;shlwapi.lib;ole32.lib;oleaut32.lib;crypt32.lib;advapi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <ControlFlowGuard>Guard</ControlFlowGuard>
+      <RuntimeTypeInfo>false</RuntimeTypeInfo>
+      <Optimization>MaxSpeed</Optimization>
+      <PreprocessorDefinitions>NATIVE_TABBAR_DEFAULT_DIAGNOSTICS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ForcedIncludeFiles Condition="'$(PlatformToolset)' == 'v143'">$(ProjectDir)NativeStlFailure.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <AdditionalOptions>/GUARD:CF %(AdditionalOptions)</AdditionalOptions>
+      <GenerateMapFile>true</GenerateMapFile>
+      <MapFileName>$(OutDir)$(TargetName).map</MapFileName>
+      <EntryPointSymbol>NativeTabBarStartup</EntryPointSymbol>
+      <IgnoreAllDefaultLibraries>true</IgnoreAllDefaultLibraries>
+      <AdditionalDependencies>$(IntDir)KernelBaseStack.lib;kernel32.lib;user32.lib;gdi32.lib;shell32.lib;shlwapi.lib;ole32.lib;oleaut32.lib;crypt32.lib;advapi32.lib;comdlg32.lib;comctl32.lib;version.lib;dwmapi.lib;xmllite.lib;uuid.lib;bcrypt.lib</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PreprocessorDefinitions>_USE_STD_VECTOR_ALGORITHMS=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Manifest><AdditionalManifestFiles>$(ProjectDir)NativeTabBar.manifest;%(AdditionalManifestFiles)</AdditionalManifestFiles></Manifest>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <CustomBuild Include="KernelBaseStack.def">
+      <Command>"$(VCToolsInstallDir)bin\Hostx64\x64\lib.exe" /nologo /machine:x64 /def:"%(FullPath)" /out:"$(IntDir)KernelBaseStack.lib"</Command>
+      <Outputs>$(IntDir)KernelBaseStack.lib</Outputs>
+      <LinkObjects>true</LinkObjects>
+    </CustomBuild>
+    <MASM Include="StackCookieCheck.asm" Condition="'$(Configuration)' == 'Release'" />
+    <ClInclude Include="RuntimeState.inl" />
+    <ClInclude Include="TabDropTarget.inl" />
+    <ClInclude Include="DesktopInput.inl" />
+    <ClInclude Include="TabTitles.inl" />
+    <ClInclude Include="TabChanges.inl" />
+    <ClInclude Include="TabBarCommands.inl" />
+    <ClInclude Include="TabBarWindow.inl" />
+    <ClInclude Include="ExplorerHosts.inl" />
+    <ClInclude Include="DesktopLaunch.inl" />
+    <ClInclude Include="ExplorerPolling.inl" />
+    <ClInclude Include="ExplorerNavigation.inl" />
+    <ClInclude Include="ExplorerAbsorption.inl" />
+    <ClInclude Include="ExplorerWinEvents.inl" />
+    <ClInclude Include="FileJobs.inl" />
+    <ClCompile Include="NativeTabBar.cpp">
+      <ExceptionHandling Condition="'$(Configuration)' == 'Release'">false</ExceptionHandling>
+    </ClCompile>
+    <ClCompile Include="ShellExplorer.cpp">
+      <ExceptionHandling Condition="'$(Configuration)' == 'Release'">false</ExceptionHandling>
+    </ClCompile>
+    <ClCompile Include="ShellProcess.cpp">
+      <ExceptionHandling Condition="'$(Configuration)' == 'Release'">false</ExceptionHandling>
+    </ClCompile>
+    <ClCompile Include="LocationHelper.cpp">
+      <ExceptionHandling Condition="'$(Configuration)' == 'Release'">false</ExceptionHandling>
+    </ClCompile>
+    <ClCompile Include="TabState.cpp">
+      <ExceptionHandling Condition="'$(Configuration)' == 'Release'">false</ExceptionHandling>
+    </ClCompile>
+    <ClCompile Include="TabHistory.cpp">
+      <ExceptionHandling Condition="'$(Configuration)' == 'Release'">false</ExceptionHandling>
+    </ClCompile>
+    <ClCompile Include="NativeHeap.cpp" Condition="'$(Configuration)' == 'Release'" />
+    <ClCompile Include="NativeMemory.c" />
+    <ClCompile Include="NativeStartup.c" Condition="'$(Configuration)' == 'Release'" />
+    <ClCompile Include="NativeStackGuard.c" Condition="'$(Configuration)' == 'Release'" />
+    <ClCompile Include="FontSize.cpp" />
+    <ClCompile Include="NativeSettings.cpp">
+      <ExceptionHandling Condition="'$(Configuration)' == 'Release'">false</ExceptionHandling>
+    </ClCompile>
+    <ResourceCompile Include="NativeTabBar.rc" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+    <Import Project="$(VCTargetsPath)\BuildCustomizations\masm.targets" Condition="'$(Configuration)' == 'Release'" />
+  </ImportGroup>
+</Project>
