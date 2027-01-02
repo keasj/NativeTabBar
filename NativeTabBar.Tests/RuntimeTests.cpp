@@ -8585,6 +8585,14 @@ void RunBackgroundTabSaveTests() {
         lastTestWarning.find(UiText(L"再試行", L"retried")) == std::wstring::npos,
         "blocked save promised a retry or omitted recovery guidance");
     Require(!SaveTabsNow() && testWarnings == warnings + 1, "repeated blocked save warning");
+    TabState imported;
+    Require(imported.AddObservedLocation(L"shell:MyComputerFolder") &&
+        ApplyImportedTabList(imported) && tabs.IsSaveBlocked() && state.tabSave.ready(10000),
+        "import did not queue recovery while keeping protection");
+    PollTabSave();
+    TabState reopened;
+    Require(!tabs.IsSaveBlocked() && !tabs.NeedsSave() && !state.saveWarningShown &&
+        reopened.Load() && reopened.Paths() == imported.Paths(), "import did not resume saving");
     tabs = TabState{};
     state.saveWarningShown = false;
     Require(tabs.AddObservedLocation(L"C:\\Windows") && tabs.Save(), "save worker baseline");

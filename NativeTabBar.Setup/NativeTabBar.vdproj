@@ -225,8 +225,8 @@
         {
         "Name" = "8:Microsoft Visual Studio"
         "ProductName" = "8:NativeTabBar"
-        "ProductCode" = "8:{A4395312-B383-4957-8483-653FB041D6E5}"
-        "PackageCode" = "8:{00718C83-56ED-484C-96EF-64258EB5EDD7}"
+        "ProductCode" = "8:{BCE08BE6-B4F3-4EF3-94E3-3A8D6C8DE614}"
+        "PackageCode" = "8:{40FA5A4F-727F-4917-AA27-58D02B8C8A48}"
         "UpgradeCode" = "8:{2B7E64D9-DC32-4CA9-9E15-5873B0666F43}"
         "AspNetVersion" = "8:4.0.30319.0"
         "RestartWWWService" = "11:FALSE"

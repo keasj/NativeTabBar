@@ -323,6 +323,7 @@ struct State {
         std::unique_ptr<native_tabbar::TabState> snapshot;
         bool saved;
         DWORD error;
+        bool recovery = false;
     };
     native_tabbar::BackgroundWorker tabSaveWorker;
     native_tabbar::WorkerResult<TabSave> tabSave;

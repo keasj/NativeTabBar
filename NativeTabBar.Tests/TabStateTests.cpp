@@ -840,6 +840,43 @@ void PersistenceFailures() {
     corrupt.AddNew(LR"(C:\Windows)");
     Check(!corrupt.Save(), "corrupt snapshot overwritten");
     { std::ifstream input(snapshot, std::ios::binary); std::string text((std::istreambuf_iterator<char>(input)), {}); Check(text == "corrupt-snapshot", "corrupt input lost"); }
+    const std::wstring recoveryFile = directory + L"\\recovery.txt";
+    { std::ofstream out(recoveryFile); out << "active=1\nC:\\Windows\nC:\\"; }
+    Check(corrupt.ImportTabList(recoveryFile) && corrupt.IsSaveBlocked() && !corrupt.Save(),
+        "validation alone enabled saving");
+    DeleteFileW(recoveryFile.c_str());
+    HANDLE held = CreateFileW(snapshot.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    Check(held != INVALID_HANDLE_VALUE, "lock backup source");
+    const bool backupFailed = !corrupt.SaveImportedRecovery();
+    CloseHandle(held);
+    Check(backupFailed && corrupt.IsSaveBlocked(), "failed backup enabled saving");
+    held = CreateFileW((snapshot + L".tmp").c_str(), GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    Check(held != INVALID_HANDLE_VALUE, "lock recovery target");
+    const bool commitFailed = !corrupt.SaveImportedRecovery();
+    const DWORD commitError = GetLastError();
+    CloseHandle(held);
+    Check(commitError == ERROR_SHARING_VIOLATION, "recovery target lock was not observed");
+    Check(commitFailed && corrupt.IsSaveBlocked(), "failed publication enabled saving");
+    { std::ifstream input(snapshot, std::ios::binary); std::string text((std::istreambuf_iterator<char>(input)), {});
+        Check(text == "corrupt-snapshot", "failed recovery replaced source"); }
+    Check(corrupt.SaveImportedRecovery() && !corrupt.IsSaveBlocked(), "recovery failed");
+    WIN32_FIND_DATAW data{};
+    HANDLE search = FindFirstFileW((directory + L"\\backup-*").c_str(), &data);
+    int copies = 0;
+    if (search != INVALID_HANDLE_VALUE) {
+        do {
+            std::ifstream input(directory + L"\\" + data.cFileName + L"\\tabs.snapshot.txt", std::ios::binary);
+            std::string text((std::istreambuf_iterator<char>(input)), {});
+            if (text == "corrupt-snapshot") ++copies;
+        } while (FindNextFileW(search, &data));
+        FindClose(search);
+    }
+    Check(copies >= 2, "recovery did not preserve distinct backups");
+    TabState recovered;
+    Check(recovered.Load(), "recovered state did not reload");
+    Check(recovered.Paths() == corrupt.Paths(), "recovered paths changed");
+    Check(recovered.ActiveIndex() == 1, "recovered selection changed");
+    Check(corrupt.Save(), "recovered state did not save");
     DeleteFileW(snapshot.c_str());
     const std::wstring a = directory + LR"(\first)";
     const std::wstring b = directory + LR"(\second)";

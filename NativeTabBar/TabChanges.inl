@@ -15,8 +15,8 @@ void ReportTabSave(bool saved, bool conflict, size_t previousHistorySize, bool t
             UiText(L"他のセッションでタブが保存されました。現在の一覧が必要な場合はエクスポートし、再起動してください。",
                 L"Saved tabs changed in another session. Export your current tabs if needed, then restart NativeTabBar.") :
             g_state->tabState.IsSaveBlocked() ?
-            UiText(L"既存データを保護するため、タブの保存を停止しています。現在の一覧が必要な場合は終了前にエクスポートしてください。",
-                L"Tab saving is disabled to protect existing data. Export your current tabs before exiting if you need them.") :
+            UiText(L"既存データを保護するため、タブの保存を停止しています。必要な一覧をエクスポートしてください。タブリストをインポートすると、既存データをバックアップして保存の再開を試みます。",
+                L"Saving is disabled to protect existing data. Export any tabs you need. Import a tab list to back up existing data and try to resume saving.") :
             UiText(L"タブを保存できませんでした。既存データを保持し、保存を再試行します。", L"Could not save tabs. Existing saved data has been retained. Saving will be retried when possible."),
             L"NativeTabBar", MB_OK | MB_ICONWARNING);
     }
@@ -38,19 +38,19 @@ bool SaveTabsNow() {
     return saved;
 }
 
-bool StartTabSave(const native_tabbar::TabState& tabs, bool dedicatedThread = false) {
+bool StartTabSave(const native_tabbar::TabState& tabs, bool dedicatedThread = false, bool recovery = false) {
     using Publisher = native_tabbar::ResultPublisher<State::TabSave>;
     std::unique_ptr<native_tabbar::TabState> snapshot(new (std::nothrow_t{}) native_tabbar::TabState(tabs));
     if (!snapshot) return false;
     const HWND window = g_state->messageWindow;
     g_state->lastSaveAttempt = GetTickCount64();
-    auto save = [snapshot = std::move(snapshot), window](Publisher& publisher) mutable noexcept {
+    auto save = [snapshot = std::move(snapshot), window, recovery](Publisher& publisher) mutable noexcept {
         const ULONGLONG started = GetTickCount64();
-        const bool saved = snapshot->Save();
+        const bool saved = recovery ? snapshot->SaveImportedRecovery() : snapshot->Save();
         const DWORD failure = saved ? ERROR_SUCCESS : GetLastError();
         const ULONGLONG elapsed = GetTickCount64() - started;
         if (elapsed >= 100) native_tabbar::DiagnosticEvent(L"save-tabs-ms", static_cast<DWORD>(elapsed));
-        publisher.publish({std::move(snapshot), saved, failure});
+        publisher.publish({std::move(snapshot), saved, failure, recovery});
         if (window) PostMessageW(window, kTabSaveMessage, 0, 0);
     };
     if (!dedicatedThread)
@@ -111,7 +111,13 @@ void FinishTabSave(bool notify = true, bool allowClose = true) {
         if (notify && !result->saved) ReportTabSave(false, result->error == ERROR_REVISION_MISMATCH, 0, false);
         return;
     }
-    if (result) tabs.AcceptSaveResult(std::move(*result->snapshot), newer);
+    if (result) {
+        tabs.AcceptSaveResult(std::move(*result->snapshot), newer, result->recovery && result->saved);
+        if (result->recovery && !result->saved) {
+            native_tabbar::DiagnosticEvent(L"state-recovery-failed", result->error);
+            g_state->saveWarningShown = false;
+        }
+    }
     if (notify) ReportTabSave(result && result->saved, result && result->error == ERROR_REVISION_MISMATCH, before, tracking);
 }
 

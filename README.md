@@ -64,6 +64,8 @@ With an existing tab host, launches from the taskbar, Start menu, other applicat
 
 Right-click a tab or the empty tab-bar area and choose **Export tab list...** or **Import tab list...**. The UTF-8 .txt file stores open tab paths, order, duplicates, and the selected index. The first line is active=<zero-based index>, followed by one plain path per line. There is no application-specific header or path= prefix. Exported files are not encrypted.
 
+If startup recovery fails and saving stops, import a valid tab list. NativeTabBar copies existing tab files to `%APPDATA%\NativeTabBar\backup-{GUID}` and resumes automatic saving once the new snapshot is committed. If backup or saving fails, export any tabs you need before exiting.
+
 Choose a file separate from NativeTabBar's own tab and settings files. A successful export can still be too large to import. Both the text file and the encrypted, Base64-encoded snapshot of open tabs must fit within 8 MiB each. If a large list fails to import, keep the original and split a copy into smaller lists. Start each with a valid active= index. Each import replaces the current list.
 
 Import replaces the current tab list. Folder existence and access are not checked in bulk; opening the selected tab uses normal tab selection and error handling. Closed-tab history and settings are retained. A read/format error or cancelled file dialog leaves the list unchanged. Import is disabled while a tab operation is in progress.

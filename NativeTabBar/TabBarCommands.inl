@@ -102,18 +102,30 @@ void UpdateTabTooltip(HWND hwnd, POINT clientPoint) {
 }
 
 bool TabListImportBusy() {
-    return !g_state || g_state->transfer.valid() || g_state->detachedPresentationPending || g_state->pendingTabs || g_state->pendingSource ||
+    return !g_state || g_state->startupState.valid() || (g_state->tabState.IsSaveBlocked() && g_state->tabSave.valid()) ||
+        g_state->transfer.valid() || g_state->detachedPresentationPending || g_state->pendingTabs || g_state->pendingSource ||
         g_state->pendingCloseIndex != static_cast<size_t>(-1) ||
         !g_state->navigationTarget.empty() || g_state->restoringHost ||
         g_state->historyRestore.active || !g_state->queuedFolders.empty() ||
         g_state->queuedSelection != static_cast<size_t>(-1) || g_state->deferredClick;
 }
 
-bool ApplyImportedTabList(native_tabbar::TabState proposed) {
+bool ApplyImportedTabList(native_tabbar::TabState proposed, bool ending = false) {
     if (TabListImportBusy() || proposed.Paths().empty()) return false;
-    g_state->tabState.ApplyImportedPaths(std::move(proposed));
+    auto& tabs = g_state->tabState;
+    if (tabs.IsSaveBlocked()) {
+        // Queue only the accepted import, never a stale transfer or an ordinary edit.
+        proposed.BlockSaving();
+        proposed.MarkSavePending();
+        if (!StartTabSave(proposed, false, true)) return false;
+        tabs = std::move(proposed);
+    } else {
+        tabs.ApplyImportedPaths(std::move(proposed));
+        if (!ending) SaveTabs();
+        else if (g_state->tabSave.valid()) g_state->saveAgain = true;
+    }
+    if (ending) return true;
     g_state->retainTabLocation = true;
-    SaveTabs();
     // Keep the imported selection for normal host restoration if Explorer closed during the read.
     if (!IsWindow(g_state->explorer)) return true;
     PositionTabBar();
@@ -151,11 +163,7 @@ void PollTabTransfer(bool ending = false) {
         const auto& tabs = g_state->tabState;
         ok = tabs.Paths() == g_state->transferPaths && tabs.ClosedPaths() == g_state->transferHistory &&
             tabs.ActiveIndex() == g_state->transferActive && !TabListImportBusy();
-        if (ok && ending) {
-            g_state->tabState.ApplyImportedPaths(std::move(*result->snapshot));
-            // FlushTabSaves must retain this edit when collecting an older save.
-            if (g_state->tabSave.valid()) g_state->saveAgain = true;
-        } else if (ok) ok = ApplyImportedTabList(std::move(*result->snapshot));
+        if (ok) ok = ApplyImportedTabList(std::move(*result->snapshot), ending);
     }
     g_state->transferPaths.clear();
     g_state->transferHistory.clear();

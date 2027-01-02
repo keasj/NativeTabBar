@@ -75,11 +75,12 @@ public:
 #endif
     bool ImportRestoreState(std::wstring_view value);
     bool Save();
+    bool SaveImportedRecovery();
     void MarkSavePending() {
         dirty_ = true;
         pendingLastGroup_ = closedPaths_.empty() ? 0 : closedPositions_[closedPaths_.size() - 1].group;
     }
-    void AcceptSaveResult(TabState&& completed, bool newer);
+    void AcceptSaveResult(TabState&& completed, bool newer, bool recovered = false);
     bool ExportStartupResponse(SharedTextBuffer<char>& response) const;
     static bool DecodeStartupResponse(std::string_view response, SharedTextBuffer<wchar_t>& result);
     void RollbackTo(TabState previous);
@@ -121,6 +122,7 @@ public:
     size_t ActiveIndex() const { return activeIndex_; }
 
 private:
+    bool SaveCore(bool recovery);
     bool LoadSnapshot(std::wstring_view text, bool validateLocations, std::wstring_view generation);
     bool UpdateLocation(std::wstring_view path, bool rememberPrevious, bool validateFolder);
     bool SnapshotText(SharedTextBuffer<wchar_t>& snapshot, size_t firstClosed = 0) const;

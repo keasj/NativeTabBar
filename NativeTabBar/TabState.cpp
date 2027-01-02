@@ -93,6 +93,26 @@ bool ReadStateFile(const wchar_t* path, WideBuffer& text) {
 
 struct StateFiles {
     wchar_t directory[MAX_PATH + 128], tabs[MAX_PATH + 160], active[MAX_PATH + 160], snapshot[MAX_PATH + 160];
+    bool Backup() const {
+        GUID id{};
+        wchar_t suffix[40], folder[MAX_PATH + 180], target[MAX_PATH + 220];
+        if (FAILED(CoCreateGuid(&id)) || !StringFromGUID2(id, suffix, ARRAYSIZE(suffix)) ||
+            !FormatWide(folder, L"%s\\backup-%s", directory, suffix) || !CreateDirectoryW(folder, nullptr)) return false;
+        for (const wchar_t* source : {snapshot, tabs, active}) {
+            const DWORD attributes = GetFileAttributesW(source);
+            if (attributes == INVALID_FILE_ATTRIBUTES) {
+                if (GetLastError() == ERROR_FILE_NOT_FOUND) continue;
+                return false;
+            }
+            if (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) {
+                SetLastError(ERROR_INVALID_DATA);
+                return false;
+            }
+            if (!FormatWide(target, L"%s\\%s", folder, PathFindFileNameW(source)) ||
+                !CopyFileW(source, target, TRUE)) return false;
+        }
+        return true;
+    }
     bool Resolve() {
         return GetUserDataDirectory(directory, L"NativeTabBar") &&
             FormatWide(tabs, L"%s\\%s", directory, UserDataNames::Tabs) &&
@@ -240,7 +260,12 @@ bool Unprotect(std::wstring_view persisted, WideBuffer& result) {
     DATA_BLOB input{ decodedLength, decoded.get() };
     DATA_BLOB entropy{ entropySize, reinterpret_cast<BYTE*>(const_cast<char*>(entropyText)) };
     DATA_BLOB output{};
-    if (!CryptUnprotectData(&input, nullptr, &entropy, nullptr, nullptr, 0, &output)) return false;
+    if (!CryptUnprotectData(&input, nullptr, &entropy, nullptr, nullptr, 0, &output)) {
+        const DWORD error = GetLastError();
+        DiagnosticEvent(L"state-unprotect", error);
+        SetLastError(error);
+        return false;
+    }
     LocalBytes unprotectedBytes(output.pbData);
     return DecodeUtf8({reinterpret_cast<const char*>(unprotectedBytes.get()), output.cbData}, result);
 }
@@ -432,12 +457,12 @@ static bool SnapshotGeneration(const wchar_t* path, WideBuffer& generation) {
     return ReadStateFile(path, snapshot) && ProtectedGeneration(snapshot.View(), generation);
 }
 
-void TabState::AcceptSaveResult(TabState&& completed, bool newer) {
+void TabState::AcceptSaveResult(TabState&& completed, bool newer, bool recovered) {
     // Even a failed first save may have published a recovery baseline.
     generation_ = std::move(completed.generation_);
     committedSnapshot_ = std::move(completed.committedSnapshot_);
     useInitialBaseline_ = completed.useInitialBaseline_;
-    saveBlocked_ = saveBlocked_ || completed.saveBlocked_;
+    saveBlocked_ = (saveBlocked_ && !recovered) || completed.saveBlocked_;
     dirty_ = newer || completed.dirty_;
     // A newer edit may have reopened items or appended whole batches. Apply
     // only the committed prefix removal, without replacing the edited history.
@@ -816,8 +841,20 @@ bool TabState::PrepareProtectedSnapshot(WideBuffer& snapshotProtected, size_t& f
 }
 
 bool TabState::Save() {
+    return SaveCore(false);
+}
+
+bool TabState::SaveImportedRecovery() {
+    if (!saveBlocked_ || paths_.empty() || !dirty_) {
+        SetLastError(ERROR_INVALID_DATA);
+        return false;
+    }
+    return SaveCore(true);
+}
+
+bool TabState::SaveCore(bool recovery) {
     dirty_ = true;
-    if (saveBlocked_) { SetLastError(ERROR_WRITE_PROTECT); return false; }
+    if (saveBlocked_ && !recovery) { SetLastError(ERROR_WRITE_PROTECT); return false; }
     StateFiles files;
     if (!files.Resolve() || (!CreateDirectoryW(files.directory, nullptr) && GetLastError() != ERROR_ALREADY_EXISTS)) return false;
 
@@ -841,7 +878,15 @@ bool TabState::Save() {
     if (!ProtectedGeneration(snapshotProtected.View(), nextGeneration)) return false;
     UserDataWriteLock writeLock(files.tabs);
     if (!writeLock) return false;
-    if (!generation_.View().empty()) {
+    if (recovery) {
+        // Only a confirmed import can replace an unreadable generation.
+        if (!files.Backup()) {
+            const DWORD error = GetLastError();
+            DiagnosticEvent(L"state-backup", error);
+            SetLastError(error);
+            return false;
+        }
+    } else if (!generation_.View().empty()) {
         WideBuffer current;
         if (!SnapshotGeneration(files.snapshot, current)) return false;
         if (current.View() != generation_.View()) {
@@ -865,7 +910,7 @@ bool TabState::Save() {
 
     // Without an authoritative snapshot, partial compatibility replacement
     // would turn a failed save into a committed change on the next launch.
-    if (GetFileAttributesW(files.snapshot) == INVALID_FILE_ATTRIBUTES) {
+    if (!recovery && GetFileAttributesW(files.snapshot) == INVALID_FILE_ATTRIBUTES) {
         const DWORD attributeError = GetLastError();
         if (attributeError != ERROR_FILE_NOT_FOUND && attributeError != ERROR_PATH_NOT_FOUND) return false;
         // A previously committed snapshot removed externally must not be replaced with an empty baseline.
@@ -890,10 +935,20 @@ bool TabState::Save() {
         return false;
     }
 
-    // Publish the compatibility files first and the v2 snapshot last. The
-    // snapshot remains the authoritative committed generation if a later
-    // replacement fails.
-    if (!ReplaceStateFile(temp, files.tabs) || !ReplaceStateFile(activeTemp, files.active) ||
+    // Normal saves publish compatibility files first and the v2 snapshot last.
+    // Recovery cannot construct a trustworthy baseline from unreadable legacy files.
+    // Commit the authoritative snapshot first in this case, then refresh the copies.
+    if (recovery) {
+        if (!ReplaceStateFile(snapshotTemp, files.snapshot)) {
+            const DWORD error = GetLastError();
+            cleanup(); SetLastError(error); return false;
+        }
+        if (!ReplaceStateFile(temp, files.tabs) || !ReplaceStateFile(activeTemp, files.active)) {
+            DiagnosticEvent(L"state-recovery-compatibility", GetLastError());
+            cleanup();
+        }
+        saveBlocked_ = false;
+    } else if (!ReplaceStateFile(temp, files.tabs) || !ReplaceStateFile(activeTemp, files.active) ||
         !ReplaceStateFile(snapshotTemp, files.snapshot)) {
         const DWORD error = GetLastError();
         cleanup();
