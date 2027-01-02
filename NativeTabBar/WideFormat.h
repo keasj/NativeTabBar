@@ -4,6 +4,9 @@
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
+#ifdef _M_IX86
+#include <immintrin.h>
+#endif
 
 namespace native_tabbar {
 
@@ -70,8 +73,17 @@ inline bool FormatWideV(wchar_t* buffer, size_t capacity, const wchar_t* format,
         wchar_t reversed[32];
         unsigned count = 0;
         do {
+#ifdef _M_IX86
+            // Divide one word at a time so the low quotient fits in EAX.
+            const unsigned high = static_cast<unsigned>(number >> 32);
+            const uint64_t low = (uint64_t(high % radix) << 32) | static_cast<unsigned>(number);
+            unsigned remainder;
+            number = (uint64_t(high / radix) << 32) | _udiv64(low, radix, &remainder);
+            reversed[count++] = digits[remainder];
+#else
             reversed[count++] = digits[number % radix];
             number /= radix;
+#endif
         } while (number);
         while (count < width) reversed[count++] = L'0';
         while (ok && count > 0) {

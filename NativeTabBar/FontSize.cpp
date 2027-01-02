@@ -134,13 +134,13 @@ void FormatFontSize(double value, FontSizeFormat format, wchar_t (&text)[32]) {
     if (!IsValidFontSize(value)) return;
     const bool display = format == FontSizeFormat::Display;
     const int precision = display ? (value < 10 ? 5 : 4) : 6;
-    unsigned scaled = static_cast<unsigned>(value);
+    int scaled = static_cast<int>(value);
     double fraction = value - scaled;
     // At 8..32 the fractional part has at most 49 binary places. Each
     // decimal digit can be extracted exactly before rounding the last one.
     for (int i = 0; i < precision; ++i) {
         fraction *= 10;
-        const unsigned digit = static_cast<unsigned>(fraction);
+        const int digit = static_cast<int>(fraction);
         scaled = 10 * scaled + digit;
         fraction -= digit;
     }

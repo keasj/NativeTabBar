@@ -9,7 +9,14 @@ Windows エクスプローラー（`explorer.exe`）を独自のタブバーで�
 
 ## ダウンロード
 
-[最新リリースのダウンロードページ](https://github.com/keasj/NativeTabBar/releases/latest)の **Assets** から、日本語版は末尾が `-ja.zip`、英語版は末尾が `-en.zip` のファイルを選んでください。ZIP を展開し、`setup.exe` を実行します。
+[最新リリースのダウンロードページ](https://github.com/keasj/NativeTabBar/releases/latest)の **Assets** から、ファイル名の末尾を目印に ZIP を選んでください。64 ビット Windows では通常、x64 版をお使いください。
+
+| 種類 | 日本語インストーラー | 英語インストーラー |
+| --- | --- | --- |
+| x64（64 ビット） | `-x64-ja.zip` | `-x64-en.zip` |
+| x86（32 ビット） | `-x86-ja.zip` | `-x86-en.zip` |
+
+ZIP をすべて展開し、`Setup.msi` と同じフォルダーにある `setup.exe` を実行します。x64 版と x86 版を切り替えると、同じバージョンでも既存の版が置き換わります。
 
 ## 特徴
 
@@ -33,7 +40,8 @@ Windows エクスプローラー（`explorer.exe`）を独自のタブバーで�
 
 ## 動作環境
 
-- x64 アプリを実行できる Windows 10 / Windows 11。配布用の x64 Release 版は、Microsoft Visual C++ 再頒布可能パッケージを追加インストールせずに動作します。
+- Windows 10 / Windows 11。x64 版には x64 アプリを実行できる環境が必要です。x86 版は 64 ビット Windows の WOW64 で動作確認しました。32 ビット Windows での動作は未確認です。
+- x64・x86 ともに配布用の Release 版は、Microsoft Visual C++ 再頒布可能パッケージを追加インストールせずに動作します。
 
 ## タブの切り替え中に別のタブを選ぶ
 

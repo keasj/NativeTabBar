@@ -234,6 +234,8 @@ struct State {
     size_t hoveredClose = static_cast<size_t>(-1);
     HWND explorer{};
     HWND closingExplorer{};
+    HWND closingRemovedTab{};
+    TitleText closingRemovedPath;
     ULONGLONG explorerCloseStarted{};
     HWND normalExplorer{};
     HWND controlPanelExplorer{};

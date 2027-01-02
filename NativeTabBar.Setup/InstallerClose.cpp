@@ -10,6 +10,13 @@ using Handle = Microsoft::WRL::Wrappers::FileHandle;
 
 enum class Match { No, Yes, Error };
 
+// A process can exit between the snapshot, OpenProcess and any identity query.
+// Check the same handle so a reused PID cannot hide a live process's error.
+Match IdentityQueryFailed(HANDLE process) {
+    DWORD code = 0;
+    return GetExitCodeProcess(process, &code) && code != STILL_ACTIVE ? Match::No : Match::Error;
+}
+
 Match Matches(DWORD pid, const wchar_t* target, PSID owner) {
     HANDLE opened = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
     if (!opened) return GetLastError() == ERROR_INVALID_PARAMETER ? Match::No : Match::Error;
@@ -17,15 +24,15 @@ Match Matches(DWORD pid, const wchar_t* target, PSID owner) {
 
     wchar_t path[32768];
     DWORD length = ARRAYSIZE(path);
-    if (!QueryFullProcessImageNameW(process.Get(), 0, path, &length)) return Match::Error;
+    if (!QueryFullProcessImageNameW(process.Get(), 0, path, &length)) return IdentityQueryFailed(process.Get());
     if (CompareStringOrdinal(path, -1, target, -1, TRUE) != CSTR_EQUAL) return Match::No;
 
     HANDLE raw = nullptr;
-    if (!OpenProcessToken(process.Get(), TOKEN_QUERY, &raw)) return Match::Error;
+    if (!OpenProcessToken(process.Get(), TOKEN_QUERY, &raw)) return IdentityQueryFailed(process.Get());
     Handle token(raw);
     alignas(TOKEN_USER) BYTE buffer[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
     DWORD size = 0;
-    if (!GetTokenInformation(token.Get(), TokenUser, buffer, sizeof(buffer), &size)) return Match::Error;
+    if (!GetTokenInformation(token.Get(), TokenUser, buffer, sizeof(buffer), &size)) return IdentityQueryFailed(process.Get());
     return EqualSid(reinterpret_cast<TOKEN_USER*>(buffer)->User.Sid, owner) ? Match::Yes : Match::No;
 }
 

@@ -6,7 +6,7 @@ NativeTabBar は、Windows エクスプローラー（`explorer.exe`）をタブ
 
 ## 2. 動作環境
 - OS: Windows 10 / Windows 11
-- 本体は C++17 / Win32 の x64 アプリケーション。Release は専用エントリーポイント `NativeTabBarStartup` から起動し、VC++ ランタイムをリンクしない。Debug は静的デバッグランタイム（`/MTd`）を使用する。
+- 本体は C++17 / Win32 の x64・x86 アプリケーション。Release は専用エントリーポイント `NativeTabBarStartup` から起動し、VC++ ランタイムをリンクしない。Debug は静的デバッグランタイム（`/MTd`）を使用する。
 - UI: Win32 ツールウィンドウ
 
 ## 3. 構成
@@ -293,7 +293,7 @@ NativeTabBar は、Windows エクスプローラー（`explorer.exe`）をタブ
 
 - 実装言語・UI: C++17 / Win32。C#、.NET、WPF は使用しない。
 - 設定・タブ保存先: `%APPDATA%\NativeTabBar\settings.xml`、`tabs.txt`、`tabs.active.txt`。NativeTabBar は独立したソフトウェアとして自身のデータのみを読み書きし、他ソフトウェアの設定・タブ一覧・選択状態・履歴を読み込んだり移行したりしない。
-- ソリューション: `NativeTabBar.sln` は v143、`NativeTabBar.slnx` は v145。いずれも x64 を対象とする。
+- ソリューション: `NativeTabBar.sln` は v143、`NativeTabBar.slnx` は v145。いずれも Debug・Release で x64 と x86（プロジェクト構成は Win32）を対象とする。x86 版の出力先は `NativeTabBar\x86\<構成>\`。
 - Shell COM は `ShellExplorer.cpp/.h`、タブ状態は `TabState.cpp/.h`、設定は `NativeSettings.cpp/.h` に実装する。補助プロセスによる COM 隔離など、本文に記載された実行時要件はネイティブ実装でも同じ観測可能な動作を満たすこと。
 - タブ一覧は横方向に折り返し、表示可能幅を超えたタブは次の行へ移動する。行数に固定上限を設けず、`+` は最終タブの直後に配置し、吸収領域とフォルダー追加領域は右側に確保する。
 - タブの対象はフォルダーおよび特殊シェルフォルダーだけとし、通常ファイルをタブとして追加・保存・復元しない。

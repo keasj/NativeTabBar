@@ -7,12 +7,16 @@ replace .slnx with .sln and v145 with v143.
 
 ~~~powershell
 msbuild NativeTabBar.slnx /t:Build /p:Configuration=Release /p:Platform=x64
+msbuild NativeTabBar.slnx /t:Build /p:Configuration=Release /p:Platform=x86
 msbuild NativeTabBar.tests.slnx /t:Build /p:Configuration=Debug /p:Platform=x64
 .\NativeTabBar.Tests\bin\v145\Debug\NativeTabBar.Tests.exe
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/Check-LineEndings.ps1
 ~~~
 
-The application is written to `NativeTabBar\Release\NativeTabBar.exe`.
+The x64 output is `NativeTabBar\Release\NativeTabBar.exe` and the x86 output is
+`NativeTabBar\x86\Release\NativeTabBar.exe`. For Debug builds, replace `Release`
+with `Debug`. Use `x86` for the solution and `Win32` for the application project.
+The test solution targets x64.
 Check each exit code before continuing.
 
 ## Local files
@@ -31,7 +35,7 @@ Inspect the logs and `.local-private/shell-regression/<run>/result.json` for eac
 check's exit code, source fingerprint and executable SHA-256. Repeat after any
 source or payload change. Test mouse gestures, mixed DPI, installation and upgrades separately.
 
-## Build both installers
+## Build the x64 installers
 
 Install the Visual Studio Installer Projects extension. Update the version in
 `NativeTabBar/NativeTabBar.rc` and both setup projects. Generate new ProductCode
@@ -44,7 +48,29 @@ devenv.com NativeTabBar.setup.slnx /Rebuild "Release|x64" /Project NativeTabBar.
 devenv.com NativeTabBar.setup_en.slnx /Rebuild "Release|x64" /Project NativeTabBar.Setup\NativeTabBar_en.vdproj /ProjectConfig Release
 ~~~
 
-## Validate and package
+## Build the x86 installers
+
+From the repository root, run this command with the same Visual Studio prerequisites.
+
+~~~powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/Build-X86Setup.ps1
+~~~
+
+The script rebuilds `Release|x86` once and stages the Japanese and English setup
+projects under `artifacts/setup-x86/`. Both packages use that executable and an
+x86 close helper. Keep each `setup.exe` beside its `Setup.msi` in
+`NativeTabBar.Setup/x86/Release` (Japanese) or `NativeTabBar.Setup/x86/Release_en`
+(English). Both architectures share the UpgradeCode, so installing either one
+replaces the installed NativeTabBar version.
+
+Run each smoke test in its own Windows PowerShell process.
+
+~~~powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File NativeTabBar.Tests/InstallerSmoke.ps1 NativeTabBar.Setup/x86/Release/Setup.msi
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File NativeTabBar.Tests/InstallerSmoke.ps1 NativeTabBar.Setup/x86/Release_en/Setup.msi
+~~~
+
+## Validate and package the x64 installers
 
 Use separate directories under `.local-private/candidates/` for the two MSI payloads.
 Each regression run also saves a copy of the tested executable next to its report.
@@ -72,4 +98,21 @@ $enEvidence = Read-Host 'English run-specific result.json path'
 ~~~
 
 Check the packages and SHA256SUMS.txt under `.local-private/releases/v<version>/`.
+
+## Validate x86 and publish all four packages
+
+Finish the installer smoke tests before starting Explorer integration tests.
+Extract both x86 MSIs into separate candidate directories as above. Run
+`Invoke-ShellRegression.ps1` with `-ApplicationExecutable` and
+`-SuspendRunningApplication` for each distinct x86 executable. If both SHA-256
+hashes match, the same passing report covers both. Use `Assert-ShellRegressionEvidence`
+from `tools/ShellRegression.Common.ps1` to check each extracted EXE against its report.
+Record testing under WOW64 separately from testing on 32-bit Windows.
+
+`Prepare-Release.ps1` packages only x64. In `.local-private/github/v<version>/`,
+copy its two ZIPs with `-x64-ja.zip` and `-x64-en.zip` endings. For each x86
+language, zip the matching `setup.exe`, `Setup.msi` and `LICENSE` at the archive
+root. Use `NativeTabBar-v<version>-x86-ja.zip` and `NativeTabBar-v<version>-x86-en.zip`.
+Verify all four ZIPs against the validated packages, generate `SHA256SUMS.txt`
+from the four final ZIPs and upload the ZIPs and checksum file together.
 Keep setup.exe and Setup.msi together in each language package.

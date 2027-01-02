@@ -13,7 +13,7 @@ $actionType = 2
 $actionTarget = '"[TARGETDIR]NativeTabBar.exe" "[UserSID]"'
 $managedInstallActionName = '_E2E8DF0E_1F4F_45B4_A665_76E7300B4B0F.install'
 $commitCustomActionFlag = 0x0200
-$closeExecutable = & (Join-Path $PSScriptRoot 'Build-InstallerClose.ps1')
+$closeExecutables = @{}
 
 function ConvertTo-MsiSqlLiteral {
     param(
@@ -288,8 +288,13 @@ function Set-VersionIndependentUpgradePolicy {
         throw 'UpgradeCode is missing from the Property table.'
     }
 
-    # Remove the old product before file installation: late removal retains an
-    # existing EXE with the same FileVersion. Stay inside the rollback transaction.
+    # Windows Installer can retain the same-version EXE despite early removal.
+    # Include equal versions in file replacement, preserving newer files and
+    # the usual registry and shortcut flags. Do not force feature selection.
+    Invoke-MsiSql $Database 'DELETE FROM `Property` WHERE `Property`=''REINSTALLMODE'''
+    Invoke-MsiSql $Database 'INSERT INTO `Property` (`Property`, `Value`) VALUES (''REINSTALLMODE'', ''emus'')'
+
+    # Keep removal inside the rollback transaction before ProcessComponents.
     $initialize = Get-MsiScalar $Database 'SELECT `Sequence` FROM `InstallExecuteSequence` WHERE `Action`=''InstallInitialize'''
     $components = Get-MsiScalar $Database 'SELECT `Sequence` FROM `InstallExecuteSequence` WHERE `Action`=''ProcessComponents'''
     $remove = Get-MsiScalar $Database 'SELECT `Sequence` FROM `InstallExecuteSequence` WHERE `Action`=''RemoveExistingProducts'''
@@ -372,6 +377,18 @@ foreach ($path in $MsiPath) {
         @($resolvedPath, 1))
 
     try {
+        $summary = $database.SummaryInformation(0)
+        try { $template = $summary.Property(7).Split(';')[0] }
+        finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($summary) }
+        $platform = switch ($template) {
+            'Intel' { 'x86' }
+            'x64' { 'x64' }
+            default { throw "Unsupported MSI platform: $template" }
+        }
+        if (!$closeExecutables.ContainsKey($platform)) {
+            $closeExecutables[$platform] = & (Join-Path $PSScriptRoot 'Build-InstallerClose.ps1') -Platform $platform
+        }
+        $closeExecutable = $closeExecutables[$platform]
         $escapedActionName = ConvertTo-MsiSqlLiteral $actionName
         $escapedPreviousActionBinaryName = ConvertTo-MsiSqlLiteral $previousActionBinaryName
         $escapedBinaryName = ConvertTo-MsiSqlLiteral $binaryName

@@ -45,7 +45,7 @@ function Assert-ShellRegressionEvidence {
     if ($record.applicationSha256 -ne (Get-FileHash -LiteralPath $Executable -Algorithm SHA256).Hash) {
         throw 'Executable changed since live Shell regression; rerun against this exact payload.'
     }
-    foreach ($name in @('build-tests','build-debug','unit-tests','last-tab-close','selected-folder-deleted','deleted-neighbor-normal-close','deleted-neighbor-special-close','detach-overlap','selection','folder-absorption','control-panel-absorption','cached-normal-reuse','control-panel-desktop-burst','external-first-host','external-independence-add','external-independence-reuse','this-pc-absorption','recycle-bin-absorption','network-absorption')) {
+    foreach ($name in @('build-tests','build-debug','unit-tests','last-tab-close','selected-folder-deleted','selected-folder-deleted-no-location','deleted-neighbor-normal-close','deleted-neighbor-special-close','detach-overlap','selection','folder-absorption','control-panel-absorption','cached-normal-reuse','control-panel-desktop-burst','external-first-host','external-independence-add','external-independence-reuse','this-pc-absorption','recycle-bin-absorption','network-absorption')) {
         $cases = @($record.checks | Where-Object name -eq $name)
         if ($cases.Count -ne 1) { throw "Missing/failed regression check: $name" }
         $code = $cases[0].exitCode

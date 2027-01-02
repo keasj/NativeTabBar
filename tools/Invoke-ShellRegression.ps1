@@ -164,12 +164,14 @@ try {
     $shell = New-Object -ComObject Shell.Application
     $lastCloseHost = Open-FixtureExplorer $fixture $fixture
     Invoke-Recorded 'last-tab-close' $tests @('--live-last-close', [string]$lastCloseHost.handle, $fixture) 45
-    $desktopFixture = New-Item -ItemType Directory -Path (Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) ('NativeTabBar-delete-test-' + [guid]::NewGuid().ToString('N')))
-    try {
-        $deleteHost = Open-FixtureExplorer $desktopFixture.FullName $desktopFixture.FullName
-        Invoke-Recorded 'selected-folder-deleted' $tests @('--live-last-close', [string]$deleteHost.handle, $desktopFixture.FullName, '--delete-selected') 45
-    } finally {
-        if ([IO.Directory]::Exists($desktopFixture.FullName)) { [IO.Directory]::Delete($desktopFixture.FullName, $false) }
+    foreach ($suffix in '', '-no-location') {
+        $desktopFixture = New-Item -ItemType Directory -Path (Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) ('NativeTabBar-delete-test-' + [guid]::NewGuid().ToString('N')))
+        try {
+            $deleteHost = Open-FixtureExplorer $desktopFixture.FullName $desktopFixture.FullName
+            Invoke-Recorded "selected-folder-deleted$suffix" $tests @('--live-last-close', [string]$deleteHost.handle, $desktopFixture.FullName, "--delete-selected$suffix") 45
+        } finally {
+            if ([IO.Directory]::Exists($desktopFixture.FullName)) { [IO.Directory]::Delete($desktopFixture.FullName, $false) }
+        }
     }
     $missingNeighbor = Join-Path $fixture 'DeletedNeighbor'
     $normalClose = Open-FixtureExplorer $fixture $fixture

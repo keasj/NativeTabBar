@@ -9,7 +9,14 @@ Instead of hooking into or modifying Explorer itself, it places an independent t
 
 ## Download
 
-[Download the latest release](https://github.com/keasj/NativeTabBar/releases/latest). Under **Assets**, choose the ZIP ending in `-en.zip` for the English installer or `-ja.zip` for the Japanese installer. Extract the ZIP and run `setup.exe`.
+[Download the latest release](https://github.com/keasj/NativeTabBar/releases/latest). Under **Assets**, choose the ZIP by its filename ending. Use x64 for most installations on 64-bit Windows.
+
+| Build | English installer | Japanese installer |
+| --- | --- | --- |
+| x64 (64-bit) | `-x64-en.zip` | `-x64-ja.zip` |
+| x86 (32-bit) | `-x86-en.zip` | `-x86-ja.zip` |
+
+Extract the entire ZIP and run `setup.exe` alongside `Setup.msi`. Switching between x64 and x86 replaces the installed build, even at the same version.
 
 ## Features
 
@@ -33,7 +40,8 @@ Instead of hooking into or modifying Explorer itself, it places an independent t
 
 ## Requirements
 
-- Windows 10 or Windows 11 with x64 application support. The x64 Release executable runs without installing the Microsoft Visual C++ Redistributable.
+- Windows 10 or Windows 11. The x64 build requires x64 application support. The x86 build was tested under WOW64 on 64-bit Windows. It has not been tested on 32-bit Windows.
+- Both Release builds run without installing the Microsoft Visual C++ Redistributable.
 
 ## Selecting another tab while switching
 

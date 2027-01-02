@@ -351,6 +351,7 @@ bool CloseTabRange(size_t first, size_t last) {
         if (lastTab) {
             HWND host = g_state->explorer;
             if (!IsWindow(host) || !PostMessageW(host, WM_CLOSE, 0, 0)) return false;
+            g_state->closingRemovedPath.clear();
             g_state->closingExplorer = host;
             g_state->explorerCloseStarted = GetTickCount64();
         }

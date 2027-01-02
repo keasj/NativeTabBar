@@ -4,8 +4,13 @@
 #include <stdint.h>
 
 // PE load configuration points at this symbol so Windows can seed it on load.
+#ifdef _M_IX86
+#define INITIAL_COOKIE ((uintptr_t)0xBB40E64Eu)
+#define COOKIE_MASK UINTPTR_MAX
+#else
 #define INITIAL_COOKIE ((uintptr_t)0x00002B992DDFA232ULL)
 #define COOKIE_MASK ((uintptr_t)0x0000FFFFFFFFFFFFULL)
+#endif
 uintptr_t __security_cookie = INITIAL_COOKIE;
 uintptr_t __security_cookie_complement = ~INITIAL_COOKIE;
 
@@ -15,19 +20,30 @@ extern const BYTE __guard_iat_table, __guard_iat_count;
 extern const BYTE __guard_longjmp_table, __guard_longjmp_count;
 extern const BYTE __guard_eh_cont_table, __guard_eh_cont_count;
 extern void NativeGuardCheck(void);
+#ifdef _M_IX86
+extern const BYTE __safe_se_handler_table, __safe_se_handler_count;
+#else
 extern void NativeGuardDispatch(void);
+#endif
 
 // Windows replaces these targets during image initialization when CFG is active.
 // Keep the slots read-only after loading, like the load configuration itself.
 #pragma section(".00cfg", read)
 __declspec(allocate(".00cfg")) void (*const __guard_check_icall_fptr)(void) = NativeGuardCheck;
+#ifndef _M_IX86
 __declspec(allocate(".00cfg")) void (*const __guard_dispatch_icall_fptr)(void) = NativeGuardDispatch;
+#endif
 
-const IMAGE_LOAD_CONFIG_DIRECTORY64 _load_config_used = {
-    .Size = sizeof(IMAGE_LOAD_CONFIG_DIRECTORY64),
+const IMAGE_LOAD_CONFIG_DIRECTORY _load_config_used = {
+    .Size = sizeof(IMAGE_LOAD_CONFIG_DIRECTORY),
     .SecurityCookie = (ULONG_PTR)&__security_cookie,
-    .GuardCFCheckFunctionPointer = (ULONG_PTR)&__guard_check_icall_fptr,
+#ifdef _M_IX86
+    .SEHandlerTable = (ULONG_PTR)&__safe_se_handler_table,
+    .SEHandlerCount = (ULONG_PTR)&__safe_se_handler_count,
+#else
     .GuardCFDispatchFunctionPointer = (ULONG_PTR)&__guard_dispatch_icall_fptr,
+#endif
+    .GuardCFCheckFunctionPointer = (ULONG_PTR)&__guard_check_icall_fptr,
     .GuardCFFunctionTable = (ULONG_PTR)&__guard_fids_table,
     .GuardCFFunctionCount = (ULONG_PTR)&__guard_fids_count,
     .GuardFlags = (ULONG)(ULONG_PTR)&__guard_flags,
@@ -50,10 +66,12 @@ __declspec(safebuffers) void __cdecl __security_init_cookie(void) {
     __security_cookie_complement = ~cookie;
 }
 
+#ifndef _M_IX86
 __declspec(noreturn) void __cdecl __report_gsfailure(uintptr_t cookie) {
     (void)cookie;
     __fastfail(FAST_FAIL_STACK_COOKIE_CHECK_FAILURE);
 }
+#endif
 
 __declspec(noreturn) void __cdecl __report_rangecheckfailure(void) {
     __fastfail(FAST_FAIL_RANGE_CHECK_FAILURE);

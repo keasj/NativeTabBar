@@ -1,6 +1,7 @@
+param([ValidateSet('x64', 'x86')][string]$Platform = 'x64')
 $ErrorActionPreference = 'Stop'
 
-# Both installer configurations package the Release x64 executable.
+$output = if ($Platform -eq 'x86') { 'NativeTabBar\x86\Release' } else { 'NativeTabBar\Release' }
 $root = Split-Path -Parent $PSScriptRoot
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 if (-not (Test-Path -LiteralPath $vswhere)) { throw 'Visual Studio Installer (vswhere.exe) was not found.' }
@@ -15,9 +16,9 @@ $solution = if ((Get-Item -LiteralPath $msbuild).VersionInfo.FileMajorPart -ge 1
 } else {
     'NativeTabBar.sln'
 }
-Write-Output "Rebuilding NativeTabBar Release|x64 before packaging ($solution)."
-& $msbuild (Join-Path $root $solution) /t:Rebuild /p:Configuration=Release /p:Platform=x64 /v:minimal /nologo
+Write-Output "Rebuilding NativeTabBar Release|$Platform before packaging ($solution)."
+& $msbuild (Join-Path $root $solution) /t:Rebuild /p:Configuration=Release /p:Platform=$Platform /v:minimal /nologo
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-if (-not (Test-Path -LiteralPath (Join-Path $root 'NativeTabBar\Release\NativeTabBar.exe'))) {
+if (-not (Test-Path -LiteralPath (Join-Path $root "$output\NativeTabBar.exe"))) {
     throw 'The rebuilt NativeTabBar executable was not found.'
 }

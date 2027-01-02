@@ -5,9 +5,17 @@
       <Configuration>Debug</Configuration>
       <Platform>x64</Platform>
     </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
     <ProjectConfiguration Include="Release|x64">
       <Configuration>Release</Configuration>
       <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
     </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
@@ -17,13 +25,13 @@
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
     <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
     <PlatformToolset>v145</PlatformToolset>
@@ -38,20 +46,21 @@
     <Import Project="$(VCTargetsPath)\BuildCustomizations\masm.props" Condition="'$(Configuration)' == 'Release'" />
   </ImportGroup>
   <ImportGroup Label="Shared" />
-  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.x64.user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.x64.user.props')" />
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)'=='Debug'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" />
   </ImportGroup>
-  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <Import Project="$(UserRootDir)\Microsoft.Cpp.x64.user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.x64.user.props')" />
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)'=='Release'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup>
     <OutDir>$(SolutionDir)NativeTabBar\$(Configuration)\</OutDir>
-    <IntDir>$(SolutionDir)NativeTabBar\$(Configuration)\obj\</IntDir>
+    <OutDir Condition="'$(Platform)'=='Win32'">$(SolutionDir)NativeTabBar\x86\$(Configuration)\</OutDir>
+    <IntDir>$(OutDir)obj\</IntDir>
     <LocalDebuggerCommand>$(TargetPath)</LocalDebuggerCommand>
     <LocalDebuggerWorkingDirectory>$(ProjectDir)</LocalDebuggerWorkingDirectory>
   </PropertyGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
       <SDLCheck>true</SDLCheck>
@@ -65,7 +74,7 @@
       <AdditionalDependencies>user32.lib;gdi32.lib;shell32.lib;shlwapi.lib;ole32.lib;oleaut32.lib;crypt32.lib;advapi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
       <SDLCheck>true</SDLCheck>
@@ -86,7 +95,7 @@
       <MapFileName>$(OutDir)$(TargetName).map</MapFileName>
       <EntryPointSymbol>NativeTabBarStartup</EntryPointSymbol>
       <IgnoreAllDefaultLibraries>true</IgnoreAllDefaultLibraries>
-      <AdditionalDependencies>$(IntDir)KernelBaseStack.lib;kernel32.lib;user32.lib;gdi32.lib;shell32.lib;shlwapi.lib;ole32.lib;oleaut32.lib;crypt32.lib;advapi32.lib;comdlg32.lib;comctl32.lib;version.lib;dwmapi.lib;xmllite.lib;uuid.lib;bcrypt.lib</AdditionalDependencies>
+      <AdditionalDependencies>kernel32.lib;user32.lib;gdi32.lib;shell32.lib;shlwapi.lib;ole32.lib;oleaut32.lib;crypt32.lib;advapi32.lib;comdlg32.lib;comctl32.lib;version.lib;dwmapi.lib;xmllite.lib;uuid.lib;bcrypt.lib</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup>
@@ -96,12 +105,15 @@
     <Manifest><AdditionalManifestFiles>$(ProjectDir)NativeTabBar.manifest;%(AdditionalManifestFiles)</AdditionalManifestFiles></Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <CustomBuild Include="KernelBaseStack.def">
+    <CustomBuild Include="KernelBaseStack.def" Condition="'$(Configuration)' == 'Release' And '$(Platform)' == 'x64'">
       <Command>"$(VCToolsInstallDir)bin\Hostx64\x64\lib.exe" /nologo /machine:x64 /def:"%(FullPath)" /out:"$(IntDir)KernelBaseStack.lib"</Command>
       <Outputs>$(IntDir)KernelBaseStack.lib</Outputs>
       <LinkObjects>true</LinkObjects>
     </CustomBuild>
-    <MASM Include="StackCookieCheck.asm" Condition="'$(Configuration)' == 'Release'" />
+    <MASM Include="NativeX86.asm" Condition="'$(Configuration)' == 'Release' And '$(Platform)' == 'Win32'">
+      <UseSafeExceptionHandlers>true</UseSafeExceptionHandlers>
+    </MASM>
+    <MASM Include="StackCookieCheck.asm" Condition="'$(Configuration)' == 'Release' And '$(Platform)' == 'x64'" />
     <ClInclude Include="RuntimeState.inl" />
     <ClInclude Include="TabDropTarget.inl" />
     <ClInclude Include="DesktopInput.inl" />
@@ -137,7 +149,7 @@
     <ClCompile Include="NativeHeap.cpp" Condition="'$(Configuration)' == 'Release'" />
     <ClCompile Include="NativeMemory.c" />
     <ClCompile Include="NativeStartup.c" Condition="'$(Configuration)' == 'Release'" />
-    <ClCompile Include="NativeStackGuard.c" Condition="'$(Configuration)' == 'Release'" />
+    <ClCompile Include="NativeStackGuard.c" Condition="'$(Configuration)' == 'Release' And '$(Platform)' == 'x64'" />
     <ClCompile Include="FontSize.cpp" />
     <ClCompile Include="NativeSettings.cpp">
       <ExceptionHandling Condition="'$(Configuration)' == 'Release'">false</ExceptionHandling>

@@ -38,6 +38,9 @@ foreach ($path in $MsiPath) {
             $properties['UpgradeCode'] -ne $expectedUpgradeCode) {
             throw "$resolved does not use the independent NativeTabBar product family"
         }
+        if ($properties['REINSTALLMODE'] -ne 'emus') {
+            throw "$resolved must replace equal-version files during architecture changes"
+        }
         $productIcon = $properties['ARPPRODUCTICON']
         if ([string]::IsNullOrWhiteSpace($productIcon)) {
             throw "$resolved has no Add/Remove Programs icon"
@@ -166,6 +169,20 @@ foreach ($path in $MsiPath) {
             throw "$resolved still contains the old script stream"
         }
         $embedded = Join-Path $export 'Binary\NativeTabBarCloseRunningProcessBinary.ibd'
+        $summary = $database.SummaryInformation(0)
+        try { $template = $summary.Property(7).Split(';')[0] }
+        finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($summary) }
+        $expectedMachine = switch ($template) {
+            'Intel' { 0x014c }
+            'x64' { 0x8664 }
+            default { throw "Unsupported MSI platform: $template" }
+        }
+        $bytes = [IO.File]::ReadAllBytes($embedded)
+        $pe = [BitConverter]::ToInt32($bytes, 0x3c)
+        if ([BitConverter]::ToUInt32($bytes, $pe) -ne 0x4550 -or
+            [BitConverter]::ToUInt16($bytes, $pe + 4) -ne $expectedMachine) {
+            throw "$resolved has a close helper incompatible with $template"
+        }
         & (Join-Path $PSScriptRoot 'InstallerCloseTests.ps1') -Executable $embedded
         Write-Output "Installer smoke test passed: $resolved"
     }

@@ -856,6 +856,12 @@ void ShowTrayMenu(HWND owner) {
     if (command == 1) PostMessageW(owner, WM_CLOSE, 0, 0);
 }
 
+ULONG RegisterFolderRemovalNotifications(HWND window) {
+    SHChangeNotifyEntry desktopTree{nullptr, TRUE};
+    return SHChangeNotifyRegister(window, SHCNRF_ShellLevel | SHCNRF_NewDelivery,
+        SHCNE_RMDIR, kFolderRemovedMessage, 1, &desktopTree);
+}
+
 bool RecordFolderRemoval(const wchar_t* path) {
     const auto& tabs = g_state->tabState;
     if (tabs.Paths().empty()) return false;
@@ -1271,9 +1277,7 @@ static int RunSingleInstance(HINSTANCE instance, const wchar_t* mutexName) {
     }
     state.eventRelay = &eventRelay;
     state.removalProbe.SetQueryNotification(state.messageWindow, kProcessExplorerMessage);
-    SHChangeNotifyEntry desktopTree{nullptr, TRUE};
-    const ULONG removalRegistration = SHChangeNotifyRegister(state.messageWindow,
-        SHCNRF_ShellLevel | SHCNRF_NewDelivery, SHCNE_RMDIR, kFolderRemovedMessage, 1, &desktopTree);
+    const ULONG removalRegistration = RegisterFolderRemovalNotifications(state.messageWindow);
     PollExplorer();
     state.initialHostDiscovery = state.startupState.valid() || state.replacementCandidate != nullptr;
 

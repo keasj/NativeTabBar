@@ -1,3 +1,29 @@
+bool IsRemovalParent(std::wstring_view source, std::wstring_view location) {
+    const size_t root = native_tabbar::IsExtendedDrivePath(source) ? 7 : 3;
+    if (source.size() <= root || source[root - 2] != L':' || source[root - 1] != L'\\') return false;
+    const size_t parent = (std::max)(root, source.find_last_of(L'\\'));
+    return location.size() == parent && native_tabbar::EqualWideTextIgnoreAsciiCase(source.data(), location.data(), parent);
+}
+
+// Explorer can consume WM_CLOSE during automatic navigation out of a deleted folder.
+// Only finish that close if the same native tab survives and reaches its parent.
+void CheckRemovedFolderClose() {
+    auto& removed = g_state->closingRemovedPath;
+    if (removed.empty()) return;
+    const HWND host = g_state->closingExplorer;
+    if (!g_state->tabState.Paths().empty() ||
+        FindWindowExW(host, nullptr, L"ShellTabWindowClass", nullptr) != g_state->closingRemovedTab) {
+        removed.clear();
+        return;
+    }
+    TitleText current;
+    if (!g_state->removalProbe.GetLocation(host, current, 250) ||
+        native_tabbar::EqualWideTextIgnoreAsciiCase(removed.c_str(), current.c_str())) return;
+    const bool parent = IsRemovalParent(removed.View(), current.View());
+    removed.clear();
+    if (parent) PostMessageW(host, WM_CLOSE, 0, 0);
+}
+
 // Explorer can navigate up before the Shell removal notification arrives.
 bool HandleActiveFolderRemoval(const TitleText& locationOwner) {
     const auto location = locationOwner.View();
@@ -11,17 +37,11 @@ bool HandleActiveFolderRemoval(const TitleText& locationOwner) {
     const auto& path = tabs.Paths()[tabs.ActiveIndex()];
     const bool reported = !g_state->reportedRemoval.empty() && native_tabbar::EqualWideTextIgnoreAsciiCase(path.data(), g_state->reportedRemoval.c_str());
     bool movedUp = false;
-    if (!reported && !native_tabbar::EqualWideTextIgnoreAsciiCase(path.data(), location.data()) &&
+    if (!reported && !location.empty() && !native_tabbar::EqualWideTextIgnoreAsciiCase(path.data(), location.data()) &&
         native_tabbar::EqualWideTextIgnoreAsciiCase(path.data(), g_state->explorerLocation.c_str())) {
         TitleText normalized;
         if (!native_tabbar::ShellExplorer::NormalizeLocation(path, normalized)) return false;
-        const auto source = normalized.View();
-        const size_t root = native_tabbar::IsExtendedDrivePath(source) ? 7 : 3;
-        if (source.size() > root && source[root - 2] == L':' && source[root - 1] == L'\\') {
-            const size_t separator = source.find_last_of(L'\\');
-            size_t parent = (std::max)(root, separator);
-            movedUp = location.size() == parent && native_tabbar::EqualWideTextIgnoreAsciiCase(source.data(), location.data(), parent);
-        }
+        movedUp = IsRemovalParent(normalized.View(), location);
     }
     if (!reported && !movedUp) {
         CancelRemovalCheck();
@@ -39,8 +59,19 @@ bool HandleActiveFolderRemoval(const TitleText& locationOwner) {
     g_state->reportedRemoval.clear();
     g_state->removalPath.clear();
     if (status != 2) return false;
-    g_state->explorerLocation = locationOwner;
-    return CloseTab(tabs.ActiveIndex());
+    if (!location.empty()) g_state->explorerLocation = locationOwner;
+    TitleText removed;
+    HWND tab = nullptr;
+    if (tabs.Paths().size() == 1 && native_tabbar::ShellExplorer::NormalizeLocation(path, removed) &&
+        (location.empty() || native_tabbar::EqualWideTextIgnoreAsciiCase(removed.c_str(), location.data())))
+        tab = FindWindowExW(g_state->explorer, nullptr, L"ShellTabWindowClass", nullptr);
+    if (!CloseTab(tabs.ActiveIndex())) return false;
+    if (tab) {
+        g_state->closingRemovedTab = tab;
+        g_state->closingRemovedPath = removed;
+        g_state->removalProbe.InvalidateLocation(g_state->closingExplorer);
+    }
+    return true;
 }
 
 // A false result from a polling step stops this pass before later stages can publish state.
@@ -55,7 +86,11 @@ bool PrepareExplorerPoll() {
     PresentDetachedExplorer();
     // Shell closes the frame asynchronously. Its final location is no longer an open tab.
     if (g_state->closingExplorer && g_state->closingExplorer == g_state->explorer &&
-        IsWindow(g_state->closingExplorer) && GetTickCount64() - g_state->explorerCloseStarted < 10000) return false;
+        IsWindow(g_state->closingExplorer) && GetTickCount64() - g_state->explorerCloseStarted < 10000) {
+        CheckRemovedFolderClose();
+        return false;
+    }
+    g_state->closingRemovedPath.clear();
     g_state->closingExplorer = nullptr;
     RetryDesktopCandidateRestores();
     if (!g_state->initializingNormalHosts.empty() &&
@@ -498,8 +533,12 @@ bool PollActiveExplorerLocation() {
     TitleText locationOwner;
     std::wstring_view location;
     // Refresh faster only while waiting for a requested destination. Idle polling is unchanged.
-    if (!ReadLocation(g_state->explorer, locationOwner, location, g_state->navigationTarget.empty() ? 250 : 50))
+    if (!ReadLocation(g_state->explorer, locationOwner, location, g_state->navigationTarget.empty() ? 250 : 50)) {
+        // Shell can report the deletion while the view has no readable location.
+        if (!g_state->reportedRemoval.empty() && g_state->navigationTarget.empty())
+            return !HandleActiveFolderRemoval(TitleText{});
         return true;
+    }
 
     const bool locationChanged = g_state->explorerLocation.empty() ||
         !native_tabbar::EqualWideTextIgnoreAsciiCase(g_state->explorerLocation.c_str(), location.data());

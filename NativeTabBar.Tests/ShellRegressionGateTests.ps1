@@ -42,7 +42,7 @@ Write-Output 'PASS Japanese filename fingerprint under UTF-8 and CP932'
 $exe = Join-Path $evidence 'payload.exe'
 [IO.File]::WriteAllText($exe, 'payload', $utf8)
 $reportPath = Join-Path $evidence 'result.json'
-$checks = foreach ($name in @('build-tests','build-debug','unit-tests','last-tab-close','selected-folder-deleted','deleted-neighbor-normal-close','deleted-neighbor-special-close','detach-overlap','selection','folder-absorption','control-panel-absorption','cached-normal-reuse','control-panel-desktop-burst','external-first-host','external-independence-add','external-independence-reuse','this-pc-absorption','recycle-bin-absorption','network-absorption')) {
+$checks = foreach ($name in @('build-tests','build-debug','unit-tests','last-tab-close','selected-folder-deleted','selected-folder-deleted-no-location','deleted-neighbor-normal-close','deleted-neighbor-special-close','detach-overlap','selection','folder-absorption','control-panel-absorption','cached-normal-reuse','control-panel-desktop-burst','external-first-host','external-independence-add','external-independence-reuse','this-pc-absorption','recycle-bin-absorption','network-absorption')) {
     # Keep the script ASCII-compatible with Windows PowerShell 5.1.
     $log = Join-Path $evidence ("$name-" + [char]0x65e5 + [char]0x672c + '.log')
     [IO.File]::WriteAllText($log, 'passed', $utf8)
@@ -114,7 +114,7 @@ Assert-Rejected 'missing log'
 Assert-Rejected 'malformed JSON'
 Restore-Report
 Assert-ShellRegressionEvidence $root $reportPath $exe
-foreach ($name in @('last-tab-close','selected-folder-deleted','deleted-neighbor-normal-close','deleted-neighbor-special-close','cached-normal-reuse','external-first-host','external-independence-add','external-independence-reuse','this-pc-absorption','recycle-bin-absorption','network-absorption')) {
+foreach ($name in @('last-tab-close','selected-folder-deleted','selected-folder-deleted-no-location','deleted-neighbor-normal-close','deleted-neighbor-special-close','cached-normal-reuse','external-first-host','external-independence-add','external-independence-reuse','this-pc-absorption','recycle-bin-absorption','network-absorption')) {
     foreach ($mutation in @('missing', 'duplicate', 'failed', 'changed-log', 'missing-log')) {
         $test = $baseline | ConvertFrom-Json
         $cached = $test.checks | Where-Object name -eq $name

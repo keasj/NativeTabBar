@@ -429,6 +429,8 @@ static int WINAPI ObserveDrawText(HDC dc, LPCWSTR text, int length, LPRECT rect,
 #define GetWindowRect FailGetWindowRect
 #define SetWindowPlacement FailSetWindowPlacement
 #define SetWindowPos FailSetWindowPos
+#pragma push_macro("SetWindowLongPtrW")
+#undef SetWindowLongPtrW
 #define SetWindowLongPtrW FailSetWindowLongPtr
 #define DrawTextW ObserveDrawText
 static bool failBarCreation = false;
@@ -605,7 +607,7 @@ static LSTATUS WINAPI TestDeleteStartupValue(HKEY, LPCWSTR) {
 #undef GetWindowRect
 #undef SetWindowPlacement
 #undef SetWindowPos
-#undef SetWindowLongPtrW
+#pragma pop_macro("SetWindowLongPtrW")
 #undef DrawTextW
 #undef CreateFileW
 #undef CreateSymbolicLinkW
@@ -6206,6 +6208,52 @@ void RunKjCompatibilityTests() {
     };
     ShowWindow(state.explorer, SW_SHOWNOACTIVATE);
     Require(!paintsExplorerPlaceholder(), "startup painted the empty Explorer placeholder");
+    {
+        WNDCLASSW type{};
+        type.lpfnWndProc = DefWindowProcW;
+        type.hInstance = GetModuleHandleW(nullptr);
+        type.lpszClassName = L"ShellTabWindowClass";
+        const ATOM registered = RegisterClassW(&type);
+        HWND tab = CreateWindowExW(0, type.lpszClassName, L"", WS_CHILD, 0, 0, 1, 1,
+            state.explorer, nullptr, type.hInstance, nullptr);
+        Require(tab != nullptr, "native tab fixture");
+        const std::wstring child = LR"(C:\Windows\System32)";
+        MSG close{};
+        auto takeClose = [&]() { return PeekMessageW(&close, state.explorer, WM_CLOSE, WM_CLOSE, PM_REMOVE) != FALSE; };
+        for (int scenario = 0; scenario < 3; ++scenario) {
+            state.tabState = {};
+            Require(state.tabState.AddObservedLocation(child) && RecordFolderRemoval(child.c_str()), "last removal fixture");
+            state.shellExplorer.SetTestLocation(state.explorer, L"");
+            state.removalProbe.SetTestOperation(3, state.explorer, child, true, L"deleted");
+            Require(!PollActiveExplorerLocation() && takeClose() && state.tabState.Paths().empty(), "missing initial close");
+            state.removalProbe.SetTestLocation(state.explorer, child);
+            PollExplorer();
+            Require(!takeClose(), "close repeated before parent navigation");
+            if (scenario == 2) DestroyWindow(tab);
+            state.removalProbe.SetTestLocation(state.explorer, scenario == 1 ? LR"(C:\Other)" : LR"(C:\Windows)");
+            PollExplorer();
+            Require(takeClose() == (scenario == 0), "close did not respect native tab or parent location");
+            state.removalProbe.SetTestLocation(state.explorer, LR"(C:\Windows)");
+            PollExplorer();
+            Require(!takeClose(), "close replayed after completion or cancellation");
+            state.closingExplorer = nullptr;
+        }
+        if (registered) UnregisterClassW(type.lpszClassName, type.hInstance);
+    }
+    for (const auto* result : {L"available", L"unknown", L""}) {
+        state.tabState = {};
+        const std::wstring path = LR"(C:\Windows\System32)";
+        Require(state.tabState.AddObservedLocation(path) && state.explorerLocation.Assign(path), "removal fixture");
+        state.shellExplorer.SetTestLocation(state.explorer, L"");
+        PollActiveExplorerLocation();
+        Require(state.removalProbe.TestOperationCount() == 0, "missing location alone triggered removal check");
+        Require(RecordFolderRemoval(path.c_str()), "active removal not recorded");
+        state.removalProbe.SetTestOperation(3, state.explorer, path, *result != 0, result);
+        PollActiveExplorerLocation();
+        Require(state.tabState.Paths() == std::vector<std::wstring>{path} && state.explorerLocation.View() == path &&
+            state.reportedRemoval.empty() && state.removalProbe.TestOperationCount() == 0,
+            "unconfirmed removal changed the tab or left the check pending");
+    }
     for (const bool deleted : {false, true}) {
         state.tabState = {};
         const std::wstring child = LR"(C:\Windows\System32)";
@@ -9668,7 +9716,7 @@ int RunLiveCachedNormalReuse(int argc, wchar_t** argv) {
     }
 }
 
-static bool WaitForClosedExplorer(HWND window, ULONGLONG deadline) {
+static bool WaitForClosedExplorer(HWND window, ULONGLONG deadline, bool pollClosingHost = false) {
     // Explorer may hide first and destroy its namespace view later. Share the
     // existing absorption deadline instead of imposing another two-second limit.
     const ULONGLONG closeDeadline = deadline;
@@ -9683,6 +9731,7 @@ static bool WaitForClosedExplorer(HWND window, ULONGLONG deadline) {
             TranslateMessage(&message);
             DispatchMessageW(&message);
         }
+        if (pollClosingHost && IsWindow(window)) PollExplorer();
         if (IsWindow(window) && GetTickCount64() < closeDeadline)
             MsgWaitForMultipleObjectsEx(0, nullptr, 20, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
     }
@@ -9712,7 +9761,8 @@ int RunLiveLastClose(int argc, wchar_t** argv) {
         PositionTabBar();
         Require(!IsWindowVisible(state.tabBar), "empty startup bar was visible");
         std::vector<std::wstring> expectedHistory{location};
-        const bool deleteSelected = argc == 5 && wcscmp(argv[4], L"--delete-selected") == 0;
+        const bool unavailable = argc == 5 && wcscmp(argv[4], L"--delete-selected-no-location") == 0;
+        const bool deleteSelected = unavailable || (argc == 5 && wcscmp(argv[4], L"--delete-selected") == 0);
         if (argc == 5 && !deleteSelected) {
             Require(state.tabState.AddObservedLocation(argv[4]), "deleted neighbor setup failed");
             expectedHistory.emplace_back(argv[4]);
@@ -9721,13 +9771,30 @@ int RunLiveLastClose(int argc, wchar_t** argv) {
         PositionTabBar();
         Require(IsWindowVisible(state.tabBar), "first tab was hidden");
         if (deleteSelected) {
+            Require(RegisterClasses(GetModuleHandleW(nullptr)), "folder removal window classes");
+            HWND listener = windows.Add(kClassName);
+            struct RemovalWatch {
+                ULONG registration;
+                ~RemovalWatch() { if (registration) SHChangeNotifyDeregister(registration); }
+            } watch{RegisterFolderRemovalNotifications(listener)};
+            Require(watch.registration != 0, "folder removal registration");
+            state.removalProbe.SetQueryNotification(listener, kProcessExplorerMessage);
             Require(wcsncmp(PathFindFileNameW(location.c_str()), L"NativeTabBar-delete-test-", 25) == 0 &&
                 RemoveDirectoryW(location.c_str()), "could not delete the empty fixture");
             SHChangeNotify(SHCNE_RMDIR, SHCNF_PATHW, location.c_str(), nullptr);
             const ULONGLONG deadline = GetTickCount64() + 10000;
             while (!state.tabState.Paths().empty() && IsWindow(host) && GetTickCount64() < deadline) {
+                // An empty cached result makes ReadLocation fail even if Explorer has moved up.
+                if (unavailable) state.shellExplorer.SetTestLocation(host, L"");
+                MSG message{};
+                while (GetTickCount64() < deadline && PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+                    Require(message.message != WM_QUIT, "quit during folder removal");
+                    TranslateMessage(&message);
+                    DispatchMessageW(&message);
+                }
                 PollExplorer();
-                Sleep(20);
+                if (!state.tabState.Paths().empty())
+                    MsgWaitForMultipleObjectsEx(0, nullptr, 20, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
             }
             if (!state.tabState.Paths().empty()) std::wcerr << L"Remaining tab: " << state.tabState.Paths().front() << L'\n';
             Require(state.tabState.Paths().empty(), "selected deleted folder was retained or replaced");
@@ -9744,7 +9811,7 @@ int RunLiveLastClose(int argc, wchar_t** argv) {
             }
         }
         Require(!IsWindowVisible(state.tabBar), "last close left an empty bar visible");
-        Require(WaitForClosedExplorer(host, GetTickCount64() + 10000), "Explorer frame remained open");
+        Require(WaitForClosedExplorer(host, GetTickCount64() + 10000, deleteSelected), "Explorer frame remained open");
         Require(state.tabState.Paths().empty() && state.tabState.ClosedPaths() == expectedHistory,
             "last close lost empty state or history");
         native_tabbar::TabState saved;

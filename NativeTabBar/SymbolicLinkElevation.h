@@ -172,7 +172,7 @@ inline DWORD RunSymbolicLinkWorker(const wchar_t* path, const wchar_t* expectedH
     if (file.handle == INVALID_HANDLE_VALUE) return GetLastError();
     LARGE_INTEGER size{};
     if (!GetFileSizeEx(file.handle, &size) || size.QuadPart <= 0 || size.QuadPart > kLinkRequestLimit ||
-        size.QuadPart % sizeof(wchar_t)) return ERROR_INVALID_DATA;
+        static_cast<size_t>(size.QuadPart) % sizeof(wchar_t)) return ERROR_INVALID_DATA;
     const size_t count = static_cast<size_t>(size.QuadPart) / sizeof(wchar_t);
     std::unique_ptr<wchar_t[]> data(new (std::nothrow_t{}) wchar_t[count]);
     if (!data) return ERROR_NOT_ENOUGH_MEMORY;
